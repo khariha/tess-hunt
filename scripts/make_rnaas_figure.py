@@ -9,7 +9,7 @@ from tesshunt.transitfit import gather, Model
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); DATA = os.path.join(ROOT, "data"); FU = os.path.join(ROOT, "plots", "candidates", "followup")
 os.makedirs(os.path.join(ROOT, "docs"), exist_ok=True)
 sw = pd.read_csv(os.path.join(DATA, "sweep_s1.csv")).set_index("ID"); tg = pd.read_csv(os.path.join(DATA, "targets_s1.csv")).drop_duplicates("ID").set_index("ID")
-cases = [(389723320, None, "TIC 389723320  P = 3.9272 d  4.6 R$_\\oplus$"), (114949540, None, "TIC 114949540  P = 2.7392 d  4.35 R$_\\oplus$")]
+cases = [(389723320, None, "TIC 389723320  P = 3.9272 d"), (114949540, None, "TIC 114949540  P = 2.7392 d")]   # no radius in the title: it has changed twice
 fig, axes = plt.subplots(1, 2, figsize=(9, 3.6))
 for ax, (tic, secs, title) in zip(axes, cases):
     mc = pd.read_csv(os.path.join(FU, f"s1_tic{tic}_mcmc.csv")).set_index("param")["median"]

@@ -10,6 +10,7 @@ Each function takes a lightkurve LightCurve and returns one, except
 search (returns a dict of numbers) and vet (returns a dict of numbers).
 """
 from dataclasses import dataclass
+import os
 import numpy as np
 import lightkurve as lk
 
@@ -173,6 +174,48 @@ def max_duration_hours(period_days, star_density_suns=1.0):
 
 # ---------- FFI pixels -> light curve ----------
 
+SKY_FAINT_FRACTION = 0.3      # sky is estimated from the faintest 30% of pixels outside the aperture
+SKY_MODE = os.environ.get("TESSHUNT_SKY", "constant")     # "none" reproduces the light curves made before 2026-12-02
+
+def sky_model(flux, faint_fraction=0.3, exclude=None):
+    """The sky in every frame: a tilted plane a + b*x + c*y fitted to the faintest `faint_fraction` of the pixels
+    (ranked by their time-median), leaving out `exclude`. Returns an array shaped like flux."""
+    flux = np.asarray(flux, dtype=float)
+    n, ny, nx = flux.shape
+    yy, xx = np.mgrid[0:ny, 0:nx]
+    A = np.column_stack([np.ones(ny * nx), xx.ravel(), yy.ravel()])
+    med = np.nanmedian(flux, axis=0)
+    usable = np.isfinite(med)
+    if exclude is not None:
+        usable &= ~exclude
+    cut = np.nanpercentile(med[usable], 100 * faint_fraction) if usable.any() else np.nan
+    faint = (usable & (med <= cut)).ravel()
+    out = np.empty_like(flux)
+    for i in range(n):
+        fr = flux[i].ravel()
+        ok = faint & np.isfinite(fr)
+        coef = np.linalg.lstsq(A[ok], fr[ok], rcond=None)[0] if ok.sum() >= 3 else np.array([np.nan, 0.0, 0.0])
+        out[i] = (A @ coef).reshape(ny, nx)
+    return out
+
+def subtract_sky(tpf, raw, aper):
+    """Remove the sky level from an aperture sum. FFI cutouts are not background-subtracted, and the background
+    regression removes sky variations but keeps the level, so without this every fractional depth is divided by
+    (star + sky) / star: 3-8x for Tmag 14-15. One level per sector is subtracted (the median of the per-frame
+    estimate), which removes the dilution and adds no noise. Returns (light curve, info)."""
+    from scipy.ndimage import binary_dilation
+    flux = np.asarray(tpf.flux.value if hasattr(tpf.flux, "value") else tpf.flux, dtype=float)
+    grown = binary_dilation(aper, iterations=2) if aper.any() else aper
+    sky_sum = np.nansum(sky_model(flux, SKY_FAINT_FRACTION, exclude=grown)[:, aper], axis=1)
+    total = np.asarray(raw.flux.value, dtype=float)
+    tot_med, level = float(np.nanmedian(total)), float(np.nanmedian(sky_sum))
+    info = dict(sky_share=level / tot_med if tot_med > 0 else float("nan"), star_flux_e_per_s=tot_med - level, sky_subtracted=False)
+    if SKY_MODE != "none" and np.isfinite(level) and tot_med - level > 0.02 * tot_med:
+        raw = raw.copy()
+        raw.flux = raw.flux - level * raw.flux.unit
+        info["sky_subtracted"] = True
+    return raw, info
+
 def lightcurve_from_cutout(tpf, threshold=10, n_pca=5):
     """Build a light curve from a TESScut pixel cube.
 
@@ -184,7 +227,7 @@ def lightcurve_from_cutout(tpf, threshold=10, n_pca=5):
     Returns (corrected_lc, raw_lc, aperture_mask).
     """
     aper = tpf.create_threshold_mask(threshold=threshold, reference_pixel="center")
-    raw = tpf.to_lightcurve(aperture_mask=aper)
+    raw, _ = subtract_sky(tpf, tpf.to_lightcurve(aperture_mask=aper), aper)
     regressors = tpf.flux[:, ~aper]
     regressors = regressors.value if hasattr(regressors, "value") else regressors
     # drop cadences where either the aperture sum or any background pixel is non-finite,
