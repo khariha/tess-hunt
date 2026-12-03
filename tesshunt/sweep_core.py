@@ -34,7 +34,7 @@ def _central_aperture(tpf, half=1):
     aper = np.zeros(tpf.flux.shape[1:], dtype=bool)
     c = tpf.flux.shape[1] // 2
     aper[c-half:c+half+1, c-half:c+half+1] = True
-    raw = tpf.to_lightcurve(aperture_mask=aper)
+    raw, _ = P.subtract_sky(tpf, tpf.to_lightcurve(aperture_mask=aper), aper)
     reg = tpf.flux[:, ~aper]; reg = reg.value if hasattr(reg, "value") else reg
     good = np.isfinite(raw.flux.value) & np.isfinite(reg).all(axis=1)
     dm = lk.DesignMatrix(reg[good], name="bg").pca(5).append_constant()

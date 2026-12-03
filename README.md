@@ -17,13 +17,14 @@ Built and operated by Kishore Hariharan (Generative Experiences) with Claude, An
 
 ## Results so far
 
-Sector 1: 38,620 stars searched, 22 flagged, 3 candidates that pass every test and repeat in every available sector:
+Sector 1: 38,620 stars searched, 22 flagged, 2 candidates that pass every test and repeat in every available sector:
 
 | TIC | Period (d) | Depth | Radius | Sectors |
 |---|---|---|---|---|
-| 389723320 | 3.927167 | 1.3% | 4.6 Earth | 6 |
-| 114949540 | 2.739176 | 0.9% | 4.35 Earth | 3 |
-| 259719966 | 11.077205 | 3.8% | 0.94 Jupiter | 9 |
+| 389723320 | 3.927167 | 3.8% | 8.2 ± 0.5 Earth (0.73 Jupiter) | 6 |
+| 114949540 | 2.739176 | 3.4% | 8.8 ± 0.6 Earth (0.78 Jupiter) | 3 |
+
+Depths and radii were corrected on 2026-12-02: the light curves had not had the sky background subtracted, which made every dip look about three times shallower (earlier values: 4.6 and 4.35 Earth radii). At this size a companion can be a giant planet or a brown dwarf; only a mass measurement can tell. A third signal, TIC 259719966 (11.077205 d, 9 sectors), is an eccentric eclipsing binary, not a planet.
 
 Reports and figures: `plots/candidates/submission/`. Write-up: `docs/rnaas/` (Research Note of the AAS, submitted 2026-10-25, manuscript AAS82771). A fourth, grazing candidate (TIC 235013874) is held back.
 
